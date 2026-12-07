@@ -1,12 +1,14 @@
 #include <ncurses.h>
 #include <stdbool.h>
-#include <stdio.h>
 #include <unistd.h>
 
 #define BORDER_LEFT 10
 #define BORDER_RIGHT 10
 #define BORDER_TOP 5
 #define BORDER_BOTTOM 1
+
+#define ENEMY_X_POSITION
+#define ENEMY_X_POSITION
 
 struct Ball {
   int posY, posX;
@@ -40,6 +42,8 @@ int main() {
   initialize();
   int y, x;
   getmaxyx(stdscr, y, x);
+  int enemy_x_position = x - 20;
+  int player_x_position = 20;
   Ball ball = {y / 2, x / 2, 1, 1};
   Rectangle rectangle1 = {y / 2 - 2, 5, 0};
   Rectangle enemy = {y / 2 - 2, 5, 0};
@@ -47,10 +51,12 @@ int main() {
   // terminal
 
   int vyEnemy = 1;
+  int isReceiving = 0;
   while (TRUE) {
     char c = getch();
     erase();
-    mvaddstr(BORDER_TOP, x / 2 - 20, "Bienvenido a Ping Pong Sahur - 'E' para salir");
+    mvaddstr(BORDER_TOP, x / 2 - 20,
+             "Bienvenido a Ping Pong Sahur - 'E' para salir");
     mvprintw(BORDER_TOP, 10, "You - %d", rectangle1.score);
     mvprintw(BORDER_TOP, x - 20, "Enemy - %d", enemy.score);
     // Marco
@@ -60,8 +66,8 @@ int main() {
     mvhline(y - BORDER_BOTTOM, 10, ACS_HLINE, x - 20 + 1);
 
     // Players
-    mvvline(rectangle1.posY, 20, ACS_VLINE, rectangle1.height);
-    mvvline(enemy.posY, x - 20, ACS_VLINE, enemy.height);
+    mvvline(rectangle1.posY, player_x_position, ACS_VLINE, rectangle1.height);
+    mvvline(enemy.posY, enemy_x_position, ACS_VLINE, enemy.height);
 
     // Ball
     mvaddch(ball.posY, ball.posX, ACS_BLOCK);
@@ -74,18 +80,42 @@ int main() {
         rectangle1.posY < y - rectangle1.height - BORDER_BOTTOM)
       rectangle1.posY++;
 
-    if (enemy.posY >= y - enemy.height - BORDER_BOTTOM)
+    // Update enemy position
+    // Top -> BORDER_TOP + 2
+    // Bottom -> enemy.height - BORDER_BOTTOM
+    if (enemy_x_position - ball.posX <= 40 &&
+        enemy_x_position - ball.posX >= 0) {
+      isReceiving = 1;
+      int Ydiff = ball.posY - enemy.posY;
+      if (Ydiff == 0)
+        vyEnemy = 0;
+      if (Ydiff > 0)
+        vyEnemy = 1;
+      if (Ydiff < 0)
+        vyEnemy = -1;
+    } else
+      isReceiving = 0;
+
+    if (enemy.posY >= y - enemy.height - BORDER_BOTTOM && !isReceiving)
       vyEnemy = -1;
-    if (enemy.posY <= BORDER_TOP + 2)
+    else if (enemy.posY <= BORDER_TOP + 2 && !isReceiving)
       vyEnemy = 1;
 
-    if (ball.posX >= x - BORDER_RIGHT) ball.vX = -1;
-    if (ball.posX <= BORDER_LEFT) ball.vX = 1;
-    if (ball.posY >= y - BORDER_BOTTOM) ball.vY = -1;
-    if (ball.posY <= BORDER_TOP) ball.vY = 1;
+    if (ball.posX >= x - BORDER_RIGHT)
+      ball.vX = -1;
+    if (ball.posX <= BORDER_LEFT)
+      ball.vX = 1;
+    if (ball.posY >= y - BORDER_BOTTOM - 1)
+      ball.vY = -1;
+    if (ball.posY <= BORDER_TOP + 1)
+      ball.vY = 1;
 
-    if (ball.posX <= 20 && ball.posY >= rectangle1.posY && ball.posY <= rectangle1.posY + rectangle1.height) ball.vX *= -1;
-    if (ball.posX >= x - 20 && ball.posY >= enemy.posY && ball.posY <= enemy.posY + enemy.height) ball.vX *= -1;
+    if (ball.posX <= 20 && ball.posY >= rectangle1.posY &&
+        ball.posY <= rectangle1.posY + rectangle1.height)
+      ball.vX *= -1;
+    if (ball.posX >= x - 20 && ball.posY >= enemy.posY &&
+        ball.posY <= enemy.posY + enemy.height)
+      ball.vX *= -1;
 
     // Score validations
 
@@ -116,9 +146,13 @@ int main() {
   }
 
   erase();
-  printw("Ha terminado el juego");
+  printw("Ha terminado el juego - presiona cualquier tecla para salir");
   refresh();
-  // Obtiene el caracter
+  // Vuelve getch a modo bloqueante y espera una tecla
+  nodelay(stdscr, FALSE);
+  getch();
   curs_set(1);
+  // Restaura la terminal (eco, modo de línea, etc.) antes de salir
+  endwin();
   return 0;
 }
